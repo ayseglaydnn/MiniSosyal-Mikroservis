@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MiniSosyal - Mikroservis Demo</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #f3f6f9; color: #1a202c; }
+    header {
+      background: #0f172a; color: #fff; padding: 14px 24px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    }
+    header h1 { margin: 0; font-size: 1.2rem; }
+    .badge {
+      background: #1e293b; border: 1px solid #334155; padding: 4px 10px;
+      border-radius: 999px; font-size: 0.8rem; color: #cbd5e1;
+    }
+    .badge.ok { border-color: #22c55e; color: #86efac; }
+    .container {
+      max-width: 1150px; margin: 20px auto; padding: 0 16px;
+      display: grid; grid-template-columns: 280px 1fr 300px; gap: 18px;
+    }
+    @media (max-width: 960px) { .container { grid-template-columns: 1fr; } }
+    .card {
+      background: #fff; border-radius: 10px; padding: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 16px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; }
+    input, textarea, button {
+      width: 100%; padding: 9px 11px; margin-bottom: 8px;
+      border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.9rem;
+    }
+    textarea { resize: vertical; min-height: 70px; }
+    button {
+      background: #2563eb; color: #fff; border: none; cursor: pointer; font-weight: 600;
+    }
+    button:hover { background: #1d4ed8; }
+    button.secondary { background: #e2e8f0; color: #1e293b; }
+    button.secondary:hover { background: #cbd5e1; }
+    button.danger { background: #dc2626; }
+    button.small { width: auto; padding: 5px 10px; font-size: 0.8rem; margin: 0; }
+    .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .tabs button { margin-bottom: 0; }
+    .tabs button.active { background: #0f172a; color: #fff; }
+    .post {
+      border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; margin-bottom: 12px;
+      background: #fafafa;
+    }
+    .post-meta { font-size: 0.82rem; color: #64748b; margin-bottom: 6px; display: flex; justify-content: space-between; }
+    .post-content { margin: 6px 0 10px; white-space: pre-wrap; }
+    .comments { margin-top: 10px; padding-top: 8px; border-top: 1px dashed #cbd5e1; font-size: 0.85rem; }
+    .comment-item { margin-bottom: 4px; color: #334155; }
+    .user-item, .notif-item {
+      padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-size: 0.88rem;
+    }
+    .notif-item.unread { background: #eff6ff; padding: 8px; border-radius: 6px; border-left: 3px solid #2563eb; }
+    .status-msg { padding: 8px 12px; border-radius: 6px; margin-bottom: 10px; font-size: 0.85rem; display: none; }
+    .status-msg.info { background: #dbeafe; color: #1e40af; display: block; }
+    .status-msg.err { background: #fee2e2; color: #991b1b; display: block; }
+    .hidden { display: none; }
+    .muted { color: #64748b; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>MiniSosyal</h1>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <span id="notifRuntimeBadge" class="badge">Bildirim Servisi: Kontrol ediliyor...</span>
+      <span id="currentUserBadge" class="badge">Giriş yapılmadı</span>
+      <button id="logoutBtn" class="small secondary hidden" onclick="logout()">Çıkış</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- SOL KOLON: GİRİŞ / KAYIT VE KULLANICILAR -->
+    <div>
+      <div id="authCard" class="card">
+        <h2>Giriş Yap / Kayıt Ol</h2>
+        <div id="authStatus" class="status-msg"></div>
+        <div class="tabs">
+          <button id="tabLogin" class="active" onclick="switchAuthTab('login')">Giriş</button>
+          <button id="tabRegister" class="secondary" onclick="switchAuthTab('register')">Kayıt</button>
+        </div>
+
+        <form id="loginForm" onsubmit="handleLogin(event)">
+          <input id="loginEmail" type="email" placeholder="E-posta" required />
+          <input id="loginPassword" type="password" placeholder="Şifre" required />
+          <button type="submit">Giriş Yap</button>
+        </form>
+
+        <form id="registerForm" class="hidden" onsubmit="handleRegister(event)">
+          <input id="regUsername" type="text" placeholder="Kullanıcı adı (min 3)" required />
+          <input id="regEmail" type="email" placeholder="E-posta" required />
+          <input id="regPassword" type="password" placeholder="Şifre (min 6)" required />
+          <input id="regBio" type="text" placeholder="Kısa biyografi (opsiyonel)" />
+          <button type="submit">Kayıt Ol</button>
+        </form>
+      </div>
+
+      <div id="profileCard" class="card hidden">
+        <h2>Profilim</h2>
+        <div id="profileInfo" class="muted"></div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="margin-bottom:8px;">
+          <h2 style="margin:0; border:none; padding:0;">Kullanıcılar</h2>
+          <button class="small secondary" onclick="loadUsers()">Yenile</button>
+        </div>
+        <div id="usersList" class="muted">Yükleniyor...</div>
+      </div>
+    </div>
+
+    <!-- ORTA KOLON: TWEET OLUŞTURMA VE AKIŞ -->
+    <div>
+      <div id="composerCard" class="card hidden">
+        <h2>Yeni Gönderi Paylaş</h2>
+        <div id="postStatus" class="status-msg"></div>
+        <form onsubmit="createPost(event)">
+          <textarea id="postContent" maxlength="280" placeholder="Neler oluyor? (en fazla 280 karakter)" required></textarea>
+          <button type="submit">Paylaş (Post Service + RabbitMQ Fan-out)</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="row" style="margin-bottom:10px; flex-wrap:wrap;">
+          <div class="tabs" style="margin:0;">
+            <button id="feedTabHome" class="active small" onclick="switchFeedTab('home')">Ana Akışım (Redis)</button>
+            <button id="feedTabAll" class="secondary small" onclick="switchFeedTab('all')">Tüm Gönderiler (MongoDB)</button>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="small secondary" onclick="loadFeed()">Yenile</button>
+            <button id="rebuildBtn" class="small secondary hidden" onclick="rebuildTimeline()">Cache Yenile</button>
+          </div>
+        </div>
+        <div id="feedContainer" class="muted">Gönderiler yükleniyor...</div>
+      </div>
+    </div>
+
+    <!-- SAĞ KOLON: BİLDİRİMLER -->
+    <div>
+      <div class="card">
+        <div class="row" style="margin-bottom:8px;">
+          <h2 style="margin:0; border:none; padding:0;">
+            Bildirimler <span id="unreadCount" class="badge" style="color:#fff;">0</span>
+          </h2>
+          <button class="small secondary" onclick="loadNotifications()">Yenile</button>
+        </div>
+        <button id="readAllBtn" class="secondary small hidden" style="margin-bottom:10px;" onclick="markAllRead()">
+          Tümünü Okundu İşaretle
+        </button>
+        <div id="notificationsList" class="muted">Bildirimleri görmek için giriş yapın.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let token = localStorage.getItem("token") || "";
+    let currentUser = JSON.parse(localStorage.getItem("user") || "null");
+    let followingSet = new Set();
+    let activeFeed = "all";
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text ?? "";
+      return div.innerHTML;
+    }
+
+    function showStatus(elId, message, isError = false) {
+      const el = document.getElementById(elId);
+      el.textContent = message;
+      el.className = "status-msg " + (isError ? "err" : "info");
+    }
+
+    async function api(url, options = {}) {
+      const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+      if (token) headers["Authorization"] = "Bearer " + token;
+      const res = await fetch(url, { ...options, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail || data);
+        throw new Error(msg || "İstek başarısız (" + res.status + ")");
+      }
+      return data;
+    }
+
+    function switchAuthTab(tab) {
+      document.getElementById("loginForm").classList.toggle("hidden", tab !== "login");
+      document.getElementById("registerForm").classList.toggle("hidden", tab !== "register");
+      document.getElementById("tabLogin").className = tab === "login" ? "active" : "secondary";
+      document.getElementById("tabRegister").className = tab === "register" ? "active" : "secondary";
+    }
+
+    function switchFeedTab(tab) {
+      activeFeed = tab;
+      document.getElementById("feedTabHome").className = tab === "home" ? "active small" : "secondary small";
+      document.getElementById("feedTabAll").className = tab === "all" ? "active small" : "secondary small";
+      loadFeed();
+    }
+
+    async function checkNotificationRuntime() {
+      const badge = document.getElementById("notifRuntimeBadge");
+      try {
+        const data = await api("/api/notifications/health");
+        badge.textContent = "Bildirim Servisi: " + (data.runtime || "aktif");
+        badge.classList.add("ok");
+      } catch {
+        badge.textContent = "Bildirim Servisi: Erişilemiyor";
+      }
+    }
+
+    async function handleRegister(e) {
+      e.preventDefault();
+      try {
+        await api("/api/users/register", {
+          method: "POST",
+          body: JSON.stringify({
+            username: document.getElementById("regUsername").value.trim(),
+            email: document.getElementById("regEmail").value.trim(),
+            password: document.getElementById("regPassword").value,
+            bio: document.getElementById("regBio").value.trim(),
+          }),
+        });
+        showStatus("authStatus", "Kayıt başarılı! Şimdi giriş yapabilirsin.");
+        switchAuthTab("login");
+        document.getElementById("loginEmail").value = document.getElementById("regEmail").value;
+        loadUsers();
+      } catch (err) {
+        showStatus("authStatus", err.message, true);
+      }
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      try {
+        const data = await api("/api/users/login", {
+          method: "POST",
+          body: JSON.stringify({
+            email: document.getElementById("loginEmail").value.trim(),
+            password: document.getElementById("loginPassword").value,
+          }),
+        });
+        token = data.access_token;
+        currentUser = data.user;
+        localStorage.setItem("token", token);
+        localStorage.setItem("user", JSON.stringify(currentUser));
+        activeFeed = "home";
+        updateUIForAuth();
+        await refreshAll();
+      } catch (err) {
+        showStatus("authStatus", err.message, true);
+      }
+    }
+
+    function logout() {
+      token = "";
+      currentUser = null;
+      followingSet.clear();
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      activeFeed = "all";
+      updateUIForAuth();
+      loadUsers();
+      loadFeed();
+    }
+
+    function updateUIForAuth() {
+      const loggedIn = Boolean(token && currentUser);
+      document.getElementById("authCard").classList.toggle("hidden", loggedIn);
+      document.getElementById("profileCard").classList.toggle("hidden", !loggedIn);
+      document.getElementById("composerCard").classList.toggle("hidden", !loggedIn);
+      document.getElementById("logoutBtn").classList.toggle("hidden", !loggedIn);
+      document.getElementById("rebuildBtn").classList.toggle("hidden", !loggedIn);
+      document.getElementById("readAllBtn").classList.toggle("hidden", !loggedIn);
+      document.getElementById("currentUserBadge").textContent = loggedIn
+        ? "@" + currentUser.username + " (ID: " + currentUser.id + ")"
+        : "Giriş yapılmadı";
+
+      document.getElementById("feedTabHome").className = activeFeed === "home" ? "active small" : "secondary small";
+      document.getElementById("feedTabAll").className = activeFeed === "all" ? "active small" : "secondary small";
+      if (!loggedIn) {
+        document.getElementById("notificationsList").textContent = "Bildirimleri görmek için giriş yapın.";
+        document.getElementById("unreadCount").textContent = "0";
+      }
+    }
+
+    async function loadProfileStats() {
+      if (!currentUser) return;
+      try {
+        const [stats, followingData] = await Promise.all([
+          api("/api/social/stats/" + currentUser.id),
+          api("/api/social/following/" + currentUser.id),
+        ]);
+        followingSet = new Set(followingData.following || []);
+        document.getElementById("profileInfo").innerHTML = `
+          <strong>@${escapeHtml(currentUser.username)}</strong> (${escapeHtml(currentUser.email)})<br/>
+          Takipçi: <strong>${stats.followers_count}</strong> &nbsp;|&nbsp; Takip Edilen: <strong>${stats.following_count}</strong>
+        `;
+      } catch (err) {
+        document.getElementById("profileInfo").textContent = "İstatistik alınamadı: " + err.message;
+      }
+    }
+
+    async function loadUsers() {
+      const box = document.getElementById("usersList");
+      try {
+        const users = await api("/api/users/users");
+        if (!users.length) { box.textContent = "Henüz kayıtlı kullanıcı yok."; return; }
+        box.innerHTML = users.map(u => {
+          const isSelf = currentUser && u.id === currentUser.id;
+          const isFollowing = followingSet.has(u.id);
+          let actionBtn = "";
+          if (currentUser && !isSelf) {
+            actionBtn = isFollowing
+              ? `<button class="small secondary" onclick="toggleFollow(${u.id}, true)">Takipten Çık</button>`
+              : `<button class="small" onclick="toggleFollow(${u.id}, false)">Takip Et</button>`;
+          }
+          return `
+            <div class="user-item row">
+              <div>
+                <strong>@${escapeHtml(u.username)}</strong> <span class="muted">(#${u.id})</span>
+                <div class="muted">${escapeHtml(u.bio || "")}</div>
+              </div>
+              ${actionBtn}
+            </div>`;
+        }).join("");
+      } catch (err) {
+        box.textContent = "Kullanıcılar yüklenemedi: " + err.message;
+      }
+    }
+
+    async function toggleFollow(targetId, currentlyFollowing) {
+      try {
+        if (currentlyFollowing) {
+          await api("/api/social/unfollow/" + targetId, { method: "DELETE" });
+        } else {
+          await api("/api/social/follow/" + targetId, { method: "POST" });
+        }
+        await loadProfileStats();
+        await loadUsers();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function createPost(e) {
+      e.preventDefault();
+      const input = document.getElementById("postContent");
+      try {
+        await api("/api/posts/posts", {
+          method: "POST",
+          body: JSON.stringify({ content: input.value.trim() }),
+        });
+        input.value = "";
+        showStatus("postStatus", "Gönderi paylaşıldı! RabbitMQ fan-out ile akışlara dağıtılıyor.");
+        setTimeout(loadFeed, 400);
+      } catch (err) {
+        showStatus("postStatus", err.message, true);
+      }
+    }
+
+    async function loadFeed() {
+      const box = document.getElementById("feedContainer");
+      try {
+        let posts = [];
+        if (activeFeed === "home") {
+          if (!token) {
+            box.textContent = "Kişisel Redis akışını görmek için giriş yapın veya 'Tüm Gönderiler' sekmesine geçin.";
+            return;
+          }
+          const data = await api("/api/feed/home");
+          posts = data.posts || [];
+        } else {
+          posts = await api("/api/posts/posts");
+        }
+
+        if (!posts.length) {
+          box.textContent = activeFeed === "home"
+            ? "Akışın boş. Birini takip edip 'Cache Yenile' butonuna basabilir veya yeni gönderi paylaşabilirsin."
+            : "Henüz gönderi yok.";
+          return;
+        }
+
+        box.innerHTML = posts.map(p => {
+          const isMine = currentUser && p.author_id === currentUser.id;
+          const likedByMe = currentUser && (p.likes || []).includes(currentUser.id);
+          const commentsHtml = (p.comments || []).map(c =>
+            `<div class="comment-item"><strong>@${escapeHtml(c.username)}:</strong> ${escapeHtml(c.text)}</div>`
+          ).join("");
+
+          return `
+            <div class="post">
+              <div class="post-meta">
+                <strong>@${escapeHtml(p.author_username)}</strong>
+                <span>${new Date(p.created_at).toLocaleString("tr-TR")}</span>
+              </div>
+              <div class="post-content">${escapeHtml(p.content)}</div>
+              <div class="row">
+                <div style="display:flex; gap:6px;">
+                  ${currentUser ? `<button class="small ${likedByMe ? "" : "secondary"}" onclick="toggleLike('${p.id}')">Beğen (${p.likes_count})</button>` : `<span class="muted">Beğeni: ${p.likes_count}</span>`}
+                  ${isMine ? `<button class="small danger" onclick="deletePost('${p.id}')">Sil</button>` : ""}
+                </div>
+                <span class="muted">${p.comments_count} yorum</span>
+              </div>
+              <div class="comments">
+                ${commentsHtml}
+                ${currentUser ? `
+                  <div class="row" style="margin-top:6px;">
+                    <input id="cmt-${p.id}" type="text" placeholder="Yorum yaz..." style="margin:0;" />
+                    <button class="small secondary" onclick="addComment('${p.id}')">Gönder</button>
+                  </div>` : ""}
+              </div>
+            </div>`;
+        }).join("");
+      } catch (err) {
+        box.textContent = "Akış yüklenemedi: " + err.message;
+      }
+    }
+
+    async function rebuildTimeline() {
+      try {
+        const res = await api("/api/feed/rebuild", { method: "POST" });
+        alert(res.message + " (" + res.cached_posts_count + " gönderi önbelleğe alındı)");
+        loadFeed();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function toggleLike(postId) {
+      try {
+        await api("/api/posts/posts/" + postId + "/like", { method: "POST" });
+        loadFeed();
+      } catch (err) { alert(err.message); }
+    }
+
+    async function addComment(postId) {
+      const input = document.getElementById("cmt-" + postId);
+      if (!input.value.trim()) return;
+      try {
+        await api("/api/posts/posts/" + postId + "/comments", {
+          method: "POST",
+          body: JSON.stringify({ text: input.value.trim() }),
+        });
+        loadFeed();
+      } catch (err) { alert(err.message); }
+    }
+
+    async function deletePost(postId) {
+      if (!confirm("Bu gönderiyi silmek istediğine emin misin?")) return;
+      try {
+        await api("/api/posts/posts/" + postId, { method: "DELETE" });
+        setTimeout(loadFeed, 300);
+      } catch (err) { alert(err.message); }
+    }
+
+    async function loadNotifications() {
+      if (!token) return;
+      const box = document.getElementById("notificationsList");
+      try {
+        const data = await api("/api/notifications/notifications");
+        document.getElementById("unreadCount").textContent = data.unread_count;
+        const items = data.notifications || [];
+        if (!items.length) { box.textContent = "Henüz bildirim yok."; return; }
+        box.innerHTML = items.map(n => `
+          <div class="notif-item ${n.is_read ? "" : "unread"}">
+            <div>${escapeHtml(n.message)}</div>
+            <div class="row" style="margin-top:4px;">
+              <span class="muted">${new Date(n.created_at).toLocaleTimeString("tr-TR")}</span>
+              ${n.is_read ? "" : `<button class="small secondary" onclick="markRead('${n.id}')">Okundu</button>`}
+            </div>
+          </div>`).join("");
+      } catch (err) {
+        box.textContent = "Bildirimler yüklenemedi: " + err.message;
+      }
+    }
+
+    async function markRead(id) {
+      await api("/api/notifications/notifications/" + id + "/read", { method: "PATCH" });
+      loadNotifications();
+    }
+
+    async function markAllRead() {
+      await api("/api/notifications/notifications/read-all", { method: "PATCH" });
+      loadNotifications();
+    }
+
+    async function refreshAll() {
+      await checkNotificationRuntime();
+      if (currentUser) await loadProfileStats();
+      await Promise.all([loadUsers(), loadFeed(), loadNotifications()]);
+    }
+
+    updateUIForAuth();
+    refreshAll();
+  </script>
+</body>
+</html>
